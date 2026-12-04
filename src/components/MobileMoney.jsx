@@ -7,6 +7,7 @@ export default function MobileMoney({ onRetour }) {
   const [operations, setOperations] = useState([]);
   const [vue, setVue] = useState('liste'); // liste | form
   const [rech, setRech] = useState('');
+  const [popup, setPopup] = useState(null); // opération sélectionnée pour confirmation
 
   // Formulaire
   const [type, setType] = useState('depot');
@@ -62,10 +63,17 @@ export default function MobileMoney({ onRetour }) {
     setEnCours(false);
   }
 
-  async function basculerPaiement(op) {
-    const nouveau = op.statutPaiement === 'paye' ? 'non_paye' : 'paye';
-    await modifierStatutMM(op.id, nouveau);
-    await charger();
+  function ouvrirPopup(op) {
+    setPopup(op);
+  }
+
+  async function changerStatut(nouveauStatut) {
+    if (!popup) return;
+    if (popup.statutPaiement !== nouveauStatut) {
+      await modifierStatutMM(popup.id, nouveauStatut);
+      await charger();
+    }
+    setPopup(null);
   }
 
   const liste = rech
@@ -149,7 +157,7 @@ export default function MobileMoney({ onRetour }) {
         const estPaye = op.statutPaiement === 'paye';
 
         return (
-          <div className="tr" key={op.id} onClick={() => basculerPaiement(op)}
+          <div className="tr" key={op.id} onClick={() => ouvrirPopup(op)}
             style={{ cursor: 'pointer', background: estPaye ? '#fff' : '#fefce8' }}>
             <div>
               <strong style={{ fontSize: 13 }}>{op.clientNom}</strong>
@@ -173,6 +181,47 @@ export default function MobileMoney({ onRetour }) {
           </div>
         );
       })}
+
+      {/* Popup de confirmation */}
+      {popup && (
+        <div style={{
+          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+          background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center',
+          justifyContent: 'center', zIndex: 1000,
+        }} onClick={() => setPopup(null)}>
+          <div style={{
+            background: '#fff', borderRadius: 16, padding: 24, width: '85%',
+            maxWidth: 340, boxShadow: '0 8px 32px rgba(0,0,0,0.25)',
+          }} onClick={e => e.stopPropagation()}>
+            <h3 style={{ margin: '0 0 4px', fontSize: 16, textAlign: 'center' }}>{popup.clientNom}</h3>
+            <p style={{ margin: '0 0 16px', fontSize: 14, color: '#666', textAlign: 'center' }}>
+              {popup.type === 'depot' ? 'Dépôt' : 'Retrait'} — {formatMontant(popup.montant)}
+            </p>
+            <p style={{ margin: '0 0 16px', fontSize: 14, fontWeight: 600, textAlign: 'center' }}>
+              Changer le statut du paiement :
+            </p>
+            <div style={{ display: 'flex', gap: 12 }}>
+              <button onClick={() => changerStatut('paye')} style={{
+                flex: 1, padding: '14px 0', fontSize: 15, fontWeight: 700, borderRadius: 10,
+                border: 'none', cursor: 'pointer',
+                background: popup.statutPaiement === 'paye' ? '#0f766e' : '#d1fae5',
+                color: popup.statutPaiement === 'paye' ? '#fff' : '#065f46',
+              }}>✅ Payé</button>
+              <button onClick={() => changerStatut('non_paye')} style={{
+                flex: 1, padding: '14px 0', fontSize: 15, fontWeight: 700, borderRadius: 10,
+                border: 'none', cursor: 'pointer',
+                background: popup.statutPaiement === 'non_paye' ? '#dc2626' : '#fee2e2',
+                color: popup.statutPaiement === 'non_paye' ? '#fff' : '#991b1b',
+              }}>❌ Non payé</button>
+            </div>
+            <button onClick={() => setPopup(null)} style={{
+              width: '100%', marginTop: 12, padding: '10px 0', fontSize: 14,
+              background: '#f3f4f6', border: 'none', borderRadius: 10,
+              color: '#666', cursor: 'pointer',
+            }}>Annuler</button>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
