@@ -1,0 +1,178 @@
+import { useEffect, useState } from 'react';
+import { ajouterOperationMM, lireOperationsMM, modifierStatutMM } from '../db/repository.js';
+
+const formatMontant = (n) => `${new Intl.NumberFormat('fr-FR').format(n)} FCFA`;
+
+export default function MobileMoney({ onRetour }) {
+  const [operations, setOperations] = useState([]);
+  const [vue, setVue] = useState('liste'); // liste | form
+  const [rech, setRech] = useState('');
+
+  // Formulaire
+  const [type, setType] = useState('depot');
+  const [clientNom, setClientNom] = useState('');
+  const [clientTel, setClientTel] = useState('');
+  const [montant, setMontant] = useState('');
+  const [frais, setFrais] = useState('');
+  const [statutPaiement, setStatutPaiement] = useState('non_paye');
+  const [message, setMessage] = useState('');
+  const [enCours, setEnCours] = useState(false);
+
+  async function charger() {
+    const ops = await lireOperationsMM();
+    setOperations(ops.sort((a, b) => new Date(b.dateHeure) - new Date(a.dateHeure)));
+  }
+
+  useEffect(() => { charger(); }, []);
+
+  function nouveau() {
+    setType('depot');
+    setClientNom('');
+    setClientTel('');
+    setMontant('');
+    setFrais('');
+    setStatutPaiement('non_paye');
+    setMessage('');
+    setVue('form');
+  }
+
+  async function sauver(e) {
+    e.preventDefault();
+    if (!clientNom.trim()) return setMessage('Le nom du client est obligatoire.');
+    const m = parseInt(montant) || 0;
+    if (m <= 0) return setMessage('Le montant est obligatoire.');
+    if (enCours) return;
+    setEnCours(true);
+
+    try {
+      await ajouterOperationMM({
+        type,
+        clientNom: clientNom.trim(),
+        clientTel: clientTel.trim(),
+        montant: m,
+        frais: parseInt(frais) || 0,
+        statutPaiement,
+      });
+      await charger();
+      setVue('liste');
+      setMessage('');
+    } catch (err) {
+      setMessage(err.message);
+    }
+    setEnCours(false);
+  }
+
+  async function basculerPaiement(op) {
+    const nouveau = op.statutPaiement === 'paye' ? 'non_paye' : 'paye';
+    await modifierStatutMM(op.id, nouveau);
+    await charger();
+  }
+
+  const liste = rech
+    ? operations.filter(o =>
+        o.clientNom.toLowerCase().includes(rech.toLowerCase()) ||
+        o.clientTel.includes(rech))
+    : operations;
+
+  if (vue === 'form') {
+    return (
+      <main>
+        <div className="entete">
+          <button className="secondaire petit" onClick={() => setVue('liste')}>← Retour</button>
+          <h1>Nouvelle opération</h1>
+        </div>
+
+        <form className="bloc-edition" onSubmit={sauver}>
+          <div className="onglets">
+            <button type="button" className={type === 'depot' ? 'actif' : ''} onClick={() => setType('depot')}>📥 Dépôt</button>
+            <button type="button" className={type === 'retrait' ? 'actif' : ''} onClick={() => setType('retrait')}>📤 Retrait</button>
+          </div>
+
+          <label>Nom du client *
+            <input value={clientNom} onChange={e => setClientNom(e.target.value)} placeholder="Nom du client" />
+          </label>
+          <label>Numéro de téléphone
+            <input type="tel" inputMode="tel" value={clientTel} onChange={e => setClientTel(e.target.value)} placeholder="Ex : 71832893" />
+          </label>
+          <label>Montant (FCFA) *
+            <input type="number" inputMode="numeric" value={montant} onChange={e => setMontant(e.target.value)} placeholder="0" />
+          </label>
+          <label>Frais (FCFA)
+            <input type="number" inputMode="numeric" value={frais} onChange={e => setFrais(e.target.value)} placeholder="0" />
+          </label>
+
+          <label>Statut du paiement</label>
+          <div className="onglets">
+            <button type="button" className={statutPaiement === 'paye' ? 'actif' : ''} onClick={() => setStatutPaiement('paye')}>✅ Payé</button>
+            <button type="button" className={statutPaiement === 'non_paye' ? 'actif' : ''} onClick={() => setStatutPaiement('non_paye')}>❌ Non payé</button>
+          </div>
+
+          {message && <p className="erreur">{message}</p>}
+          <button type="submit" disabled={enCours}>{enCours ? 'En cours…' : 'Enregistrer'}</button>
+        </form>
+      </main>
+    );
+  }
+
+  return (
+    <main>
+      <div className="entete">
+        <button className="secondaire petit" onClick={onRetour}>← Accueil</button>
+        <h1>📱 Mobile Money</h1>
+      </div>
+
+      <button onClick={nouveau}>+ Nouvelle opération</button>
+
+      <div className="bloc-recherche">
+        <input value={rech} onChange={e => setRech(e.target.value)} placeholder="Rechercher un nom ou un numéro" />
+      </div>
+
+      <div className="tableau-titre">
+        <h3>Liste des opérations</h3>
+        <span>{liste.length}</span>
+      </div>
+
+      <div className="tr tr-tete">
+        <span>CLIENT</span>
+        <span>MONTANT</span>
+        <span>TYPE</span>
+        <span>DATE</span>
+        <span></span>
+      </div>
+
+      {liste.length === 0 && <p className="info" style={{ textAlign: 'center' }}>Aucune opération Mobile Money.</p>}
+
+      {liste.map(op => {
+        const dt = new Date(op.dateHeure);
+        const dateStr = dt.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        const heureStr = dt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+        const estPaye = op.statutPaiement === 'paye';
+
+        return (
+          <div className="tr" key={op.id} onClick={() => basculerPaiement(op)}
+            style={{ cursor: 'pointer', background: estPaye ? '#fff' : '#fefce8' }}>
+            <div>
+              <strong style={{ fontSize: 13 }}>{op.clientNom}</strong>
+              {op.clientTel && <div className="info" style={{ fontSize: 12 }}>{op.clientTel}</div>}
+              {!estPaye && <div className="alerte-inactif">Non payé</div>}
+            </div>
+            <div>
+              <span className="envoye">{formatMontant(op.montant)}</span>
+              {op.frais > 0 && <div className="info" style={{ fontSize: 11 }}>Frais : {formatMontant(op.frais)}</div>}
+            </div>
+            <div>
+              <span style={{ fontSize: 13, fontWeight: 600, color: op.type === 'depot' ? '#0f766e' : '#b45309' }}>
+                {op.type === 'depot' ? '📥 Dépôt' : '📤 Retrait'}
+              </span>
+            </div>
+            <div>
+              <div style={{ fontSize: 12 }}>{dateStr}</div>
+              <div className="info" style={{ fontSize: 11 }}>{heureStr}</div>
+            </div>
+            <div className={`pastille ${estPaye ? 'vert' : 'rouge'}`}></div>
+          </div>
+        );
+      })}
+    </main>
+  );
+}

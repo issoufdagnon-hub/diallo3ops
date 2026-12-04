@@ -1,6 +1,6 @@
 import { OPERATEURS } from '../domain/ledger.js';
 
-export default function Accueil({ alertes, rappel, message, onOuvrir, onParametres, onSauvegarder, onRestaurer }) {
+export default function Accueil({ alertes, rappel, message, onOuvrir, onMobileMoney, onParametres, onSauvegarder, onRestaurer }) {
   return (
     <main>
       <h1>Gestion Crédit 3 Opérateurs</h1>
@@ -16,6 +16,10 @@ export default function Accueil({ alertes, rappel, message, onOuvrir, onParametr
           <span className="info">Ouvrir l'espace {nom}</span>
         </button>
       ))}
+      <button className="carte carte-op" onClick={onMobileMoney} style={{ background: '#fffbeb' }}>
+        <strong>📱 Mobile Money</strong>
+        <span className="info">Dépôts et retraits clients</span>
+      </button>
       <button className="secondaire" onClick={onParametres}>Paramètres et journal</button>
       <button onClick={onSauvegarder}>Sauvegarder maintenant</button>
       <button className="secondaire" onClick={onRestaurer}>Restaurer une sauvegarde</button>

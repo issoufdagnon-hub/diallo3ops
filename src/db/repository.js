@@ -124,6 +124,53 @@ export async function verifierIntegriteBase() {
   return ledger.verifierIntegrite({ mouvements, transferts });
 }
 
+// ---------- Mobile Money ----------
+
+export async function ajouterOperationMM({ type, clientNom, clientTel, montant, frais, statutPaiement }) {
+  const db = await getDb();
+  const id = crypto.randomUUID();
+  const maintenant = new Date().toISOString();
+  const op = {
+    id, type, // 'depot' ou 'retrait'
+    clientNom: clientNom || '',
+    clientTel: clientTel || '',
+    montant: montant || 0,
+    frais: frais || 0,
+    statutPaiement: statutPaiement || 'non_paye', // 'paye' ou 'non_paye'
+    dateHeure: maintenant,
+    statut: 'actif',
+  };
+  await db.add('mobileMoney', op);
+  await db.add('journal_audit', {
+    id: crypto.randomUUID(), dateHeure: maintenant, action: `MM_${type.toUpperCase()}`,
+    entite: 'mobileMoney', entiteId: id,
+    avant: null, apres: { type, clientNom, montant, statutPaiement },
+    motif: null, operationId: null,
+  });
+  return op;
+}
+
+export async function modifierStatutMM(id, statutPaiement) {
+  const db = await getDb();
+  const op = await db.get('mobileMoney', id);
+  if (!op) throw new Error('Opération introuvable.');
+  const ancien = op.statutPaiement;
+  op.statutPaiement = statutPaiement;
+  await db.put('mobileMoney', op);
+  await db.add('journal_audit', {
+    id: crypto.randomUUID(), dateHeure: new Date().toISOString(), action: 'MM_PAIEMENT',
+    entite: 'mobileMoney', entiteId: id,
+    avant: { statutPaiement: ancien }, apres: { statutPaiement },
+    motif: null, operationId: null,
+  });
+  return op;
+}
+
+export async function lireOperationsMM() {
+  const db = await getDb();
+  return db.getAll('mobileMoney');
+}
+
 // Demande au navigateur de ne pas effacer les données quand le stockage est plein.
 export async function demanderStockagePersistant() {
   try {
