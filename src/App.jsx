@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import LockScreen from './components/LockScreen.jsx';
 import Accueil from './components/Accueil.jsx';
 import Operateur from './components/Operateur.jsx';
+import MobileMoney from './components/MobileMoney.jsx';
 import { Parametres } from './components/Parametres.jsx';
 import Activation from './components/Activation.jsx';
 import { demanderStockagePersistant, verifierIntegriteBase } from './db/repository.js';
@@ -116,12 +117,14 @@ export default function App() {
   }
   if (ecran === 'parametres') return <Parametres onRetour={() => ouvrirAccueil()} />;
   if (ecran === 'operateur') return <Operateur operateur={operateur} onRetour={() => ouvrirAccueil()} />;
+  if (ecran === 'mobileMoney') return <MobileMoney onRetour={() => ouvrirAccueil()} />;
   return (
     <Accueil
       alertes={alertes}
       rappel={rappel}
       message={message}
       onOuvrir={(op) => { setOperateur(op); setEcran('operateur'); }}
+      onMobileMoney={() => setEcran('mobileMoney')}
       onParametres={() => setEcran('parametres')}
       onSauvegarder={sauvegarder}
       onRestaurer={choisirRestauration} />

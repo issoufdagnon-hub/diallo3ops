@@ -6,9 +6,9 @@ import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 
 export const APPLICATION = 'DIALLO3OPS';
-export const FORMAT = 2;
-const FORMATS_LISIBLES = [2];
-const MAGASINS = ['mouvements', 'transferts', 'operations', 'journal_audit'];
+export const FORMAT = 3;
+const FORMATS_LISIBLES = [2, 3];
+const MAGASINS = ['mouvements', 'transferts', 'operations', 'journal_audit', 'mobileMoney'];
 const JOURS_RAPPEL = 7;
 const OPS_RAPPEL = 50;
 const enc = new TextEncoder();
