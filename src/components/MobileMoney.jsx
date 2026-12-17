@@ -16,6 +16,7 @@ export default function MobileMoney({ onRetour }) {
   const [montant, setMontant] = useState('');
   const [frais, setFrais] = useState('');
   const [statutPaiement, setStatutPaiement] = useState('non_paye');
+  const [photo, setPhoto] = useState(null); // base64 de la photo preuve
   const [message, setMessage] = useState('');
   const [enCours, setEnCours] = useState(false);
 
@@ -33,8 +34,34 @@ export default function MobileMoney({ onRetour }) {
     setMontant('');
     setFrais('');
     setStatutPaiement('non_paye');
+    setPhoto(null);
     setMessage('');
     setVue('form');
+  }
+
+  function capturePhoto(e) {
+    const fichier = e.target.files[0];
+    if (!fichier) return;
+    // Redimensionner pour ne pas surcharger IndexedDB
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const MAX = 800;
+        let w = img.width, h = img.height;
+        if (w > MAX || h > MAX) {
+          if (w > h) { h = Math.round(h * MAX / w); w = MAX; }
+          else { w = Math.round(w * MAX / h); h = MAX; }
+        }
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        setPhoto(canvas.toDataURL('image/jpeg', 0.7));
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(fichier);
   }
 
   async function sauver(e) {
@@ -53,6 +80,7 @@ export default function MobileMoney({ onRetour }) {
         montant: m,
         frais: parseInt(frais) || 0,
         statutPaiement,
+        photo,
       });
       await charger();
       setVue('liste');
@@ -109,6 +137,38 @@ export default function MobileMoney({ onRetour }) {
             <input type="number" inputMode="numeric" value={frais} onChange={e => setFrais(e.target.value)} placeholder="0" />
           </label>
 
+          {/* Photo preuve */}
+          <label>📷 Photo preuve (optionnel)</label>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
+            <label style={{
+              flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+              padding: '12px 0', background: '#0f766e', color: '#fff', borderRadius: 10,
+              fontWeight: 700, fontSize: 15, cursor: 'pointer',
+            }}>
+              📷 Prendre une photo
+              <input type="file" accept="image/*" capture="environment" onChange={capturePhoto}
+                style={{ display: 'none' }} />
+            </label>
+            <label style={{
+              padding: '12px 16px', background: '#e0f2fe', borderRadius: 10,
+              fontWeight: 700, fontSize: 15, cursor: 'pointer', color: '#1e40af',
+            }}>
+              🖼️
+              <input type="file" accept="image/*" onChange={capturePhoto}
+                style={{ display: 'none' }} />
+            </label>
+          </div>
+          {photo && (
+            <div style={{ position: 'relative', marginBottom: 10 }}>
+              <img src={photo} alt="Preuve" style={{ width: '100%', borderRadius: 10, border: '2px solid #0f766e' }} />
+              <button type="button" onClick={() => setPhoto(null)} style={{
+                position: 'absolute', top: 6, right: 6, background: '#dc2626', color: '#fff',
+                border: 'none', borderRadius: '50%', width: 28, height: 28, fontWeight: 700, fontSize: 14,
+                cursor: 'pointer',
+              }}>✕</button>
+            </div>
+          )}
+
           <label>Statut du paiement</label>
           <div className="onglets">
             <button type="button" className={statutPaiement === 'paye' ? 'actif' : ''} onClick={() => setStatutPaiement('paye')}>✅ Payé</button>
@@ -160,7 +220,7 @@ export default function MobileMoney({ onRetour }) {
           <div className="tr" key={op.id} onClick={() => ouvrirPopup(op)}
             style={{ cursor: 'pointer', background: estPaye ? '#fff' : '#fefce8' }}>
             <div>
-              <strong style={{ fontSize: 13 }}>{op.clientNom}</strong>
+              <strong style={{ fontSize: 13 }}>{op.clientNom} {op.photo ? '📷' : ''}</strong>
               {op.clientTel && <div className="info" style={{ fontSize: 12 }}>{op.clientTel}</div>}
               {!estPaye && <div className="alerte-inactif">Non payé</div>}
             </div>
@@ -194,9 +254,17 @@ export default function MobileMoney({ onRetour }) {
             maxWidth: 340, boxShadow: '0 8px 32px rgba(0,0,0,0.25)',
           }} onClick={e => e.stopPropagation()}>
             <h3 style={{ margin: '0 0 4px', fontSize: 16, textAlign: 'center' }}>{popup.clientNom}</h3>
-            <p style={{ margin: '0 0 16px', fontSize: 14, color: '#666', textAlign: 'center' }}>
+            <p style={{ margin: '0 0 12px', fontSize: 14, color: '#666', textAlign: 'center' }}>
               {popup.type === 'depot' ? 'Dépôt' : 'Retrait'} — {formatMontant(popup.montant)}
             </p>
+            {popup.photo && (
+              <div style={{ marginBottom: 12 }}>
+                <p style={{ fontSize: 12, color: '#666', textAlign: 'center', margin: '0 0 6px' }}>📷 Photo preuve :</p>
+                <img src={popup.photo} alt="Preuve" style={{
+                  width: '100%', borderRadius: 10, border: '1px solid #e5e7eb',
+                }} />
+              </div>
+            )}
             <p style={{ margin: '0 0 16px', fontSize: 14, fontWeight: 600, textAlign: 'center' }}>
               Changer le statut du paiement :
             </p>

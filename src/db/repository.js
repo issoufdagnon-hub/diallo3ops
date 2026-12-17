@@ -126,7 +126,7 @@ export async function verifierIntegriteBase() {
 
 // ---------- Mobile Money ----------
 
-export async function ajouterOperationMM({ type, clientNom, clientTel, montant, frais, statutPaiement }) {
+export async function ajouterOperationMM({ type, clientNom, clientTel, montant, frais, statutPaiement, photo }) {
   const db = await getDb();
   const id = crypto.randomUUID();
   const maintenant = new Date().toISOString();
@@ -137,6 +137,7 @@ export async function ajouterOperationMM({ type, clientNom, clientTel, montant, 
     montant: montant || 0,
     frais: frais || 0,
     statutPaiement: statutPaiement || 'non_paye', // 'paye' ou 'non_paye'
+    photo: photo || null, // base64 de la photo preuve
     dateHeure: maintenant,
     statut: 'actif',
   };
